@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de Administración – Carta Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --red:#C8102E;--red-dark:#9b0c22;--green:#2E7D32;--gold:#F4A01C;
+  --dark:#1a1208;--text:#2d1f0e;--text-soft:#6b5040;
+  --bg:#f5f0eb;--white:#ffffff;--border:#e8ddd0;
+  --radius:14px;--radius-sm:8px;
+  --shadow:0 4px 20px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* LOGIN */
+#login-screen{position:fixed;inset:0;background:linear-gradient(160deg,#1a0a06,#3b0f15);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9999}
+#login-screen.hide{display:none}
+.login-box{background:#fff;border-radius:20px;padding:36px 32px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.login-logo{font-size:48px;text-align:center;margin-bottom:8px}
+.login-title{font-size:24px;font-weight:800;text-align:center;color:var(--dark);margin-bottom:4px}
+.login-sub{font-size:13px;color:var(--text-soft);text-align:center;margin-bottom:28px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:12px;font-weight:700;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.form-input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;outline:none;transition:border-color .2s;font-family:inherit}
+.form-input:focus{border-color:var(--red)}
+.btn-login{width:100%;padding:14px;background:var(--red);border:none;border-radius:var(--radius-sm);color:#fff;font-size:16px;font-weight:800;cursor:pointer;margin-top:8px;transition:background .2s}
+.btn-login:hover{background:var(--red-dark)}
+.login-error{background:#fff0f0;border:1px solid #ffcccc;border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;color:#c00;margin-top:12px;display:none}
+.login-error.show{display:block}
+
+/* LAYOUT */
+#admin-app{display:none;min-height:100vh}
+#admin-app.show{display:flex;flex-direction:column}
+
+/* TOP BAR */
+.topbar{background:var(--dark);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-logo{font-size:24px}
+.topbar-title{font-size:18px;font-weight:800;color:#fff}
+.topbar-badge{background:var(--gold);color:var(--dark);font-size:10px;font-weight:900;padding:3px 10px;border-radius:20px;letter-spacing:.5px}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.topbar-user{color:rgba(255,255,255,.7);font-size:13px;font-weight:600}
+.btn-logout{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:6px 14px;border-radius:20px;cursor:pointer;transition:background .2s}
+.btn-logout:hover{background:rgba(255,255,255,.2)}
+
+/* NAV TABS */
+.nav-tabs{background:#fff;border-bottom:1px solid var(--border);padding:0 24px;display:flex;gap:0}
+.nav-tab{padding:14px 20px;font-size:14px;font-weight:700;color:var(--text-soft);cursor:pointer;border-bottom:3px solid transparent;transition:all .2s;white-space:nowrap}
+.nav-tab.active{color:var(--red);border-bottom-color:var(--red)}
+.nav-tab:hover:not(.active){color:var(--text)}
+
+/* MAIN CONTENT */
+.main-content{flex:1;padding:24px;max-width:1200px;margin:0 auto;width:100%}
+
+/* CARDS STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:#fff;border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.stat-card-icon{font-size:32px;margin-bottom:8px}
+.stat-card-val{font-size:28px;font-weight:900;color:var(--dark)}
+.stat-card-label{font-size:13px;color:var(--text-soft);font-weight:600;margin-top:2px}
+
+/* SECTION CARD */
+.section-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:20px}
+.section-card-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.section-card-title{font-size:16px;font-weight:800;color:var(--dark)}
+.section-card-body{padding:20px}
+
+/* BUTTONS */
+.btn{padding:9px 18px;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:800;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;font-family:inherit}
+.btn-primary{background:var(--red);color:#fff}
+.btn-primary:hover{background:var(--red-dark)}
+.btn-success{background:var(--green);color:#fff}
+.btn-warning{background:var(--gold);color:var(--dark)}
+.btn-ghost{background:#f0e8e0;color:var(--text-soft)}
+.btn-ghost:hover{background:#e8ddd0}
+.btn-danger{background:#fff0f0;color:#c00;border:1px solid #ffcccc}
+.btn-danger:hover{background:#ffe0e0}
+.btn-sm{padding:6px 12px;font-size:12px}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:var(--text-soft);padding:10px 14px;background:#faf6f1;border-bottom:1px solid var(--border)}
+.data-table td{padding:12px 14px;border-bottom:1px solid #f5eee6;font-size:14px;vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:#faf8f5}
+
+/* BADGE */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800}
+.badge-active{background:#e8f5e9;color:#2E7D32}
+.badge-inactive{background:#fce4ec;color:#c62828}
+.badge-superadmin{background:#e3f2fd;color:#1565c0}
+.badge-restaurante{background:#fff3e0;color:#e65100}
+
+/* TOGGLE */
+.toggle{position:relative;width:44px;height:24px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:#e53935;border-radius:24px;transition:.3s}
+.toggle-slider:before{content:'';position:absolute;height:18px;width:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.toggle input:checked + .toggle-slider{background:var(--green)}
+.toggle input:checked + .toggle-slider:before{transform:translateX(20px)}
+.rank-period-btn{background:#f0e8e0;border:none;color:var(--text-soft);border-radius:8px;padding:6px 14px;font-size:12px;font-weight:800;cursor:pointer;transition:.15s}
+.rank-period-btn.active{background:var(--red);color:#fff}
+
+/* CARRUSEL CONFIG */
+.carrusel-slots{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px}
+.carrusel-slot{flex-shrink:0;width:160px;border:1.5px solid var(--border);border-radius:12px;padding:10px;background:#faf8f5}
+.carrusel-slot-mode{display:flex;gap:4px;margin-bottom:8px}
+.carrusel-slot-mode-btn{flex:1;border:none;border-radius:6px;padding:5px;font-size:10px;font-weight:800;cursor:pointer;background:#f0e8e0;color:var(--text-soft)}
+.carrusel-slot-mode-btn.active{background:var(--red);color:#fff}
+.carrusel-slot select, .carrusel-slot input{width:100%;font-size:12px;padding:6px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px}
+.carrusel-slot-remove{width:100%;background:none;border:1px dashed #e0a0a0;color:#c00;border-radius:6px;padding:4px;font-size:11px;font-weight:700;cursor:pointer}
+.carrusel-slot-add{flex-shrink:0;width:60px;border:1.5px dashed var(--border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--text-soft);cursor:pointer;background:none}
+.carrusel-titulo-inputs{display:flex;gap:10px;margin-bottom:12px}
+.carrusel-titulo-inputs input{flex:1;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px}
+
+/* FORM INLINE */
+.inline-edit{display:flex;align-items:center;gap:8px}
+.inline-input{padding:7px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;outline:none;font-family:inherit;transition:border-color .2s}
+.inline-input:focus{border-color:var(--red)}
+.inline-input.price{width:80px;text-align:right}
+.inline-input.text{flex:1}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;display:none;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal-box{background:#fff;border-radius:20px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-head{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.modal-title{font-size:18px;font-weight:800}
+.modal-close{background:#f0e8e0;border:none;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-soft)}
+.modal-body{padding:24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+
+/* FORM */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.form-row.full{grid-template-columns:1fr}
+.form-group-modal{margin-bottom:0}
+.form-group-modal label{display:block;font-size:12px;font-weight:700;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.form-group-modal input, .form-group-modal select, .form-group-modal textarea{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:14px;outline:none;font-family:inherit;transition:border-color .2s}
+.form-group-modal input:focus, .form-group-modal select:focus, .form-group-modal textarea:focus{border-color:var(--red)}
+.form-group-modal textarea{resize:vertical;min-height:80px}
+
+/* IMG PREVIEW */
+.img-preview{width:100%;height:140px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--border);margin-top:8px;display:none}
+.img-preview.show{display:block}
+
+/* PEDIDOS EN TIEMPO REAL */
+.pedido-card{background:#fff;border:1.5px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.pedido-card.nuevo{border-color:var(--red);background:#fff8f8}
+.pedido-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.pedido-mesa{font-size:18px;font-weight:900;color:var(--dark)}
+.pedido-time{font-size:12px;color:var(--text-soft)}
+.pedido-section{margin-bottom:8px}
+.pedido-section-title{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.pedido-section-title.cocina{color:var(--red)}
+.pedido-section-title.barra{color:#1565c0}
+.pedido-item{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px solid #f5eee6}
+.pedido-item:last-child{border-bottom:none}
+.pedido-total{display:flex;justify-content:space-between;font-size:14px;font-weight:900;border-top:2px solid var(--border);padding-top:8px;margin-top:8px}
+.pedido-empty{text-align:center;padding:48px;color:var(--text-soft)}
+.pedido-empty-icon{font-size:48px;display:block;margin-bottom:12px}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--dark);color:#fff;font-size:13px;font-weight:700;padding:12px 20px;border-radius:50px;z-index:9999;opacity:0;transition:opacity .25s,transform .25s;transform:translateY(10px);pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.success{background:var(--green)}
+.toast.error{background:#c00}
+
+/* ALERGENOS GRID */
+.alergenos-grid{display:flex;flex-wrap:wrap;gap:8px}
+.alergen-check{display:flex;align-items:center;gap:6px;background:#faf6f1;border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;cursor:pointer;transition:all .15s;font-size:13px;font-weight:700;user-select:none}
+.alergen-check.selected{background:rgba(200,16,46,.08);border-color:var(--red);color:var(--red)}
+.alergen-check input{display:none}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .form-row{grid-template-columns:1fr}
+  .nav-tab{padding:12px 14px;font-size:13px}
+  .topbar{padding:0 16px}
+  .main-content{padding:16px}
+  .stats-grid{grid-template-columns:1fr 1fr}
+}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:48px 24px;color:var(--text-soft)}
+.empty-state-icon{font-size:48px;display:block;margin-bottom:12px}
+
+/* CATEGORIA CHIP */
+.cat-chip{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800;background:#f0e8e0;color:var(--text-soft)}
+
+/* LOADING SPINNER */
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">🍕</div>
+    <div class="login-title">Panel Admin</div>
+    <div class="login-sub">Carta Digital — Acceso restringido</div>
+    <div class="form-group">
+      <label>Email</label>
+      <input class="form-input" type="email" id="login-email" placeholder="tu@email.com">
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input class="form-input" type="password" id="login-pass" placeholder="••••••••">
+    </div>
+    <button class="btn-login" onclick="doLogin()">Entrar →</button>
+    <div class="login-error" id="login-error">Email o contraseña incorrectos</div>
+  </div>
+</div>
+
+<!-- ADMIN APP -->
+<div id="admin-app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">🍕</span>
+      <span class="topbar-title">Carta Digital</span>
+      <span class="topbar-badge" id="topbar-role">—</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm superadmin-only" id="btn-cambiar-restaurante" onclick="volverARestaurantes()" style="display:none">
+        🔄 <span id="nombre-restaurante-actual">Cambiar restaurante</span>
+      </button>
+      <span class="topbar-user" id="topbar-user">—</span>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <!-- NAV TABS -->
+  <div class="nav-tabs" id="nav-tabs">
+    <div class="nav-tab superadmin-only active" data-tab="restaurantes" onclick="switchTab('restaurantes')">🏪 Restaurantes</div>
+    <div class="nav-tab needs-restaurante" data-tab="carta" onclick="switchTab('carta')">📋 Carta</div>
+    <div class="nav-tab needs-restaurante" data-tab="estadisticas" onclick="switchTab('estadisticas')">📊 Estadísticas</div>
+    <div class="nav-tab needs-restaurante superadmin-only" data-tab="preguntas-ia" onclick="switchTab('preguntas-ia')">💬 Preguntas IA</div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+
+    <!-- TAB: CARTA -->
+    <div id="tab-carta" class="tab-content">
+
+      <div class="stats-grid" id="stats-grid" style="margin-bottom:20px"></div>
+
+      <!-- CARRUSELES DE LA CARTA -->
+      <div class="section-card" style="margin-bottom:20px">
+        <div class="section-card-head">
+          <div class="section-card-title">🎛️ Carruseles de la carta</div>
+          <div style="font-size:12px;color:var(--text-soft)">Configura lo que ven los clientes al abrir la carta</div>
+        </div>
+        <div class="section-card-body">
+          <div id="carruseles-config-wrap"></div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-card-head">
+          <div class="section-card-title">📋 Platos de la carta</div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <select class="inline-input" id="filter-categoria" onchange="renderCartaTable()" style="width:140px">
+              <option value="">Todas las categorías</option>
+              <option value="entrantes">Entrantes</option>
+              <option value="pizzas">Pizzas</option>
+              <option value="pastas">Pastas</option>
+              <option value="ensaladas">Ensaladas</option>
+              <option value="postres">Postres</option>
+              <option value="bebidas">Bebidas</option>
+            </select>
+            <button class="btn btn-primary" onclick="abrirModalNuevoPlato()">+ Nuevo plato</button>
+          </div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="carta-table-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: RESTAURANTES (solo superadmin) -->
+    <div id="tab-restaurantes" class="tab-content" style="display:none">
+      <div class="section-card">
+        <div class="section-card-head">
+          <div class="section-card-title">🏪 Restaurantes</div>
+          <button class="btn btn-primary" onclick="abrirModalNuevoRestaurante()">+ Nuevo restaurante</button>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="restaurantes-table-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ESTADÍSTICAS -->
+    <div id="tab-estadisticas" class="tab-content" style="display:none">
+
+      <!-- Resumen + actividad semanal -->
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:20px" id="resumen-grid">
+        <div class="stat-card" style="display:flex;flex-direction:column;justify-content:center">
+          <div class="stat-card-icon">👀</div>
+          <div class="stat-card-val" id="stat-personas-semana">—</div>
+          <div class="stat-card-label">Personas que han visto la carta esta semana</div>
+          <div id="stat-personas-delta" class="superadmin-only" style="font-size:12px;font-weight:800;margin-top:4px"></div>
+        </div>
+        <div class="section-card" style="margin:0">
+          <div class="section-card-head">
+            <div class="section-card-title">📈 Actividad de la semana</div>
+            <button class="btn btn-ghost btn-sm" onclick="cargarEstadisticas()">↻ Actualizar</button>
+          </div>
+          <div class="section-card-body">
+            <div id="dias-wrap" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ranking de platos -->
+      <div class="section-card">
+        <div class="section-card-head">
+          <div class="section-card-title">🏆 Ranking de platos</div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm rank-period-btn active" data-period="semana" onclick="cambiarRankingPeriodo('semana')">Esta semana</button>
+            <button class="btn btn-sm rank-period-btn" data-period="mes" onclick="cambiarRankingPeriodo('mes')">Este mes</button>
+            <button class="btn btn-sm rank-period-btn" data-period="global" onclick="cambiarRankingPeriodo('global')">Global</button>
+          </div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="ranking-wrap"></div>
+        </div>
+        <div style="padding:14px;text-align:center" id="ranking-cargar-mas-wrap"></div>
+      </div>
+
+      <!-- LO QUE MÁS PREGUNTAN — solo visible para rol restaurante -->
+      <div class="section-card restaurante-only" style="margin-top:20px">
+        <div class="section-card-head">
+          <div class="section-card-title">❓ Lo que más preguntan tus clientes</div>
+          <div style="font-size:12px;color:var(--text-soft)">Dudas frecuentes detectadas con IA</div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="preguntas-frecuentes-wrap-estad"></div>
+        </div>
+      </div>
+
+      <!-- IMPACTO DE LAS RECOMENDACIONES — solo superadmin -->
+      <div class="superadmin-only" id="impacto-recom-wrap" style="margin-top:20px">
+
+        <div class="section-card-head" style="padding:0 0 12px">
+          <div class="section-card-title" style="font-size:18px">📈 Impacto de las recomendaciones</div>
+        </div>
+
+        <!-- Tarjeta destacada de ingresos -->
+        <div style="background:linear-gradient(135deg,var(--red),#8e0d20);border-radius:18px;padding:22px;margin-bottom:16px;color:#fff;text-align:center">
+          <div style="font-size:13px;opacity:.85;font-weight:700;margin-bottom:6px">💰 INGRESOS GENERADOS POR LAS RECOMENDACIONES</div>
+          <div style="font-family:'Playfair Display',serif;font-size:36px;font-weight:900" id="recom-ventas-total">—</div>
+          <div style="font-size:12px;opacity:.8;margin-top:4px" id="recom-ventas-sub">Total histórico</div>
+        </div>
+
+        <!-- Tarjeta resumen -->
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px">
+          <div class="stat-card">
+            <div class="stat-card-icon">👀</div>
+            <div class="stat-card-val" id="recom-mostradas">—</div>
+            <div class="stat-card-label">Recomendaciones mostradas</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">🛒</div>
+            <div class="stat-card-val" id="recom-añadidas">—</div>
+            <div class="stat-card-label">Productos añadidos</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">📊</div>
+            <div class="stat-card-val" id="recom-conversion">—</div>
+            <div class="stat-card-label">Conversión</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">💵</div>
+            <div class="stat-card-val" id="recom-ticket-extra">—</div>
+            <div class="stat-card-label">Ticket extra medio</div>
+          </div>
+        </div>
+
+        <!-- Evolución en el tiempo -->
+        <div class="section-card" style="margin-bottom:16px">
+          <div class="section-card-head">
+            <div class="section-card-title">📅 Evolución en el tiempo</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-evolucion-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Recomendación estrella -->
+        <div id="recom-estrella-wrap" style="margin-bottom:16px"></div>
+
+        <!-- Top productos que más dinero generan -->
+        <div class="section-card" style="margin-bottom:16px">
+          <div class="section-card-head">
+            <div class="section-card-title">🏆 Productos que más dinero generan</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-top-dinero-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Mejor conversión -->
+        <div class="section-card" style="margin-bottom:16px">
+          <div class="section-card-head">
+            <div class="section-card-title">📊 Productos con mejor conversión</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-top-conversion-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Más mostrados -->
+        <div class="section-card" style="margin-bottom:16px">
+          <div class="section-card-head">
+            <div class="section-card-title">👀 Productos más mostrados</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-top-mostrados-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Top oportunidad perdida -->
+        <div class="section-card" style="margin-bottom:16px">
+          <div class="section-card-head">
+            <div class="section-card-title">🎯 Top oportunidad perdida</div>
+            <div style="font-size:12px;color:var(--text-soft)">Mucho mostrado, poco añadido</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-oportunidad-perdida-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Productos desaprovechados -->
+        <div class="section-card">
+          <div class="section-card-head">
+            <div class="section-card-title">🚨 Productos desaprovechados</div>
+            <div style="font-size:12px;color:var(--text-soft)">Conversión muy baja (&lt;3%) con volumen alto</div>
+          </div>
+          <div class="section-card-body" style="padding:0">
+            <div id="recom-desaprovechados-wrap"></div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- TAB: PREGUNTAS IA (solo superadmin) -->
+    <div id="tab-preguntas-ia" class="tab-content" style="display:none">
+      <div style="display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap">
+        <div class="stat-card" style="display:inline-block;min-width:180px">
+          <div class="stat-card-icon">💬</div>
+          <div class="stat-card-val" id="stat-total-preguntas-ia">—</div>
+          <div class="stat-card-label">Preguntas totales a la IA</div>
+        </div>
+        <div class="stat-card" style="display:inline-block;min-width:180px">
+          <div class="stat-card-icon">👨‍🍳</div>
+          <div class="stat-card-val" id="stat-preguntas-chef">—</div>
+          <div class="stat-card-label">Preguntas al chef (chat general)</div>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px">
+        <div class="section-card-head">
+          <div class="section-card-title">📋 Preguntas por plato</div>
+          <div style="font-size:12px;color:var(--text-soft)">Haz clic en un plato para ver sus preguntas</div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="preguntas-por-plato-wrap"></div>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px">
+        <div class="section-card-head" style="cursor:pointer" onclick="toggleSeccionChef()">
+          <div class="section-card-title">👨‍🍳 Preguntas al chef</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="font-size:12px;color:var(--text-soft)">Solo preguntas del chat general</div>
+            <span id="chef-arrow" style="font-size:13px;color:var(--text-soft)">▼</span>
+          </div>
+        </div>
+        <div class="section-card-body" style="padding:0;display:none" id="preguntas-chef-body">
+          <div id="preguntas-chef-wrap"></div>
+        </div>
+      </div>
+
+      <!-- LO QUE MÁS PREGUNTAN -->
+      <div class="section-card" style="margin-bottom:20px">
+        <div class="section-card-head">
+          <div class="section-card-title">❓ Lo que más preguntan tus clientes</div>
+          <div style="font-size:12px;color:var(--text-soft)">Dudas frecuentes detectadas con IA, sobre cualquier plato o chat general</div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="preguntas-frecuentes-wrap"></div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-card-head">
+          <div class="section-card-title">💬 Todas las preguntas</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--green);font-weight:700">
+              <div style="width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 1.2s infinite"></div>
+              En vivo
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="cargarPreguntasIA()">↻ Actualizar</button>
+          </div>
+        </div>
+        <div class="section-card-body" style="padding:0">
+          <div id="preguntas-ia-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL PLATO -->
+<div class="modal-overlay" id="modal-plato">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-plato-title">Nuevo plato</div>
+      <button class="modal-close" onclick="cerrarModal('modal-plato')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group-modal">
+          <label>ID único</label>
+          <input type="text" id="plato-id" placeholder="pizza-nueva">
+        </div>
+        <div class="form-group-modal">
+          <label>Categoría</label>
+          <select id="plato-categoria">
+            <option value="entrantes">Entrantes</option>
+            <option value="pizzas">Pizzas</option>
+            <option value="pastas">Pastas</option>
+            <option value="ensaladas">Ensaladas</option>
+            <option value="postres">Postres</option>
+            <option value="bebidas">Bebidas</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>Nombre del plato</label>
+          <input type="text" id="plato-nombre" placeholder="Nombre del plato">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>Descripción</label>
+          <textarea id="plato-desc" placeholder="Ingredientes y descripción del plato..."></textarea>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group-modal">
+          <label>Precio (€)</label>
+          <input type="number" id="plato-precio" placeholder="12.90" step="0.10" min="0">
+        </div>
+        <div class="form-group-modal">
+          <label>Badge</label>
+          <select id="plato-badge">
+            <option value="">Sin badge</option>
+            <option value="bestseller">⭐ Popular</option>
+            <option value="new">✨ Nuevo</option>
+            <option value="hot">🔥 Top</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>URL de la imagen</label>
+          <input type="text" id="plato-img" placeholder="https://..." oninput="previewImg()">
+          <img id="plato-img-preview" class="img-preview" src="" alt="Preview">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>Alérgenos</label>
+          <div class="alergenos-grid" id="alergenos-grid">
+            <div class="alergen-check" data-val="🌾" onclick="toggleAlergen(this)"><input type="checkbox">🌾 Gluten</div>
+            <div class="alergen-check" data-val="🥛" onclick="toggleAlergen(this)"><input type="checkbox">🥛 Lácteos</div>
+            <div class="alergen-check" data-val="🥚" onclick="toggleAlergen(this)"><input type="checkbox">🥚 Huevo</div>
+            <div class="alergen-check" data-val="🌰" onclick="toggleAlergen(this)"><input type="checkbox">🌰 Frutos secos</div>
+            <div class="alergen-check" data-val="🐟" onclick="toggleAlergen(this)"><input type="checkbox">🐟 Pescado</div>
+            <div class="alergen-check" data-val="🦐" onclick="toggleAlergen(this)"><input type="checkbox">🦐 Crustáceos</div>
+            <div class="alergen-check" data-val="🍇" onclick="toggleAlergen(this)"><input type="checkbox">🍇 Sulfitos</div>
+            <div class="alergen-check" data-val="🧄" onclick="toggleAlergen(this)"><input type="checkbox">🧄 Ajo</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group-modal">
+          <label>Orden</label>
+          <input type="number" id="plato-orden" placeholder="1" min="1">
+        </div>
+        <div class="form-group-modal" style="display:flex;align-items:flex-end;gap:12px">
+          <div>
+            <label>¿Es bebida de barra?</label>
+            <label class="toggle" style="margin-top:8px">
+              <input type="checkbox" id="plato-es-barra">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div>
+            <label>¿Activo?</label>
+            <label class="toggle" style="margin-top:8px">
+              <input type="checkbox" id="plato-activo" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-plato')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-guardar-plato" onclick="guardarPlato()">Guardar plato</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RESTAURANTE -->
+<div class="modal-overlay" id="modal-restaurante">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-rest-title">Nuevo restaurante</div>
+      <button class="modal-close" onclick="cerrarModal('modal-restaurante')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>ID único (sin espacios)</label>
+          <input type="text" id="rest-id" placeholder="mibarcito">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>Nombre del restaurante</label>
+          <input type="text" id="rest-nombre" placeholder="Mi Barcito">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>URL de reseña de Google (opcional)</label>
+          <input type="text" id="rest-google" placeholder="https://maps.app.goo.gl/...">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group-modal">
+          <label>Tipo de carta</label>
+          <select id="rest-tipo">
+            <option value="normal">Normal (solo vista)</option>
+            <option value="autopedido">Autopedido</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-restaurante')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarRestaurante()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<style>
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+
+<script>
+// ─── SUPABASE ────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://onrymhwvjbvkygsawaiv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6F5blZ0ttgM8fklnbe6byg_raAZCzeX';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── ESTADO ───────────────────────────────────────────────────────────────────
+let currentUser = null;
+let cartaData = [];
+let restaurantesData = [];
+let editingPlatoId = null;
+let realtimeCarta = null;
+let restauranteSeleccionado = null; // solo relevante para superadmin
+let carruselesConfig = { recomendado_hoy: null, favoritos_semana: null };
+
+// ─── LOGIN ────────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value.trim();
+  if (!email || !pass) { showLoginError(); return; }
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+      },
+      body: JSON.stringify({ email, password: pass }),
+    });
+
+    const json = await res.json();
+    if (!res.ok || !json.data) { showLoginError(); return; }
+
+    const data = json.data;
+    currentUser = data;
+    document.getElementById('login-screen').classList.add('hide');
+    document.getElementById('admin-app').classList.add('show');
+    document.getElementById('topbar-user').textContent = data.nombre || data.email;
+    document.getElementById('topbar-role').textContent = data.role === 'superadmin' ? '👑 SuperAdmin' : '🏪 Restaurante';
+
+    // Mostrar/ocultar elementos según rol
+    document.querySelectorAll('.superadmin-only').forEach(el => {
+      el.style.display = data.role === 'superadmin' ? '' : 'none';
+    });
+    document.querySelectorAll('.restaurante-only').forEach(el => {
+      el.style.display = data.role === 'restaurante' ? '' : 'none';
+    });
+
+    if (data.role === 'superadmin') {
+      // Superadmin: entra a la pestaña Restaurantes para elegir uno
+      document.querySelectorAll('.needs-restaurante').forEach(el => el.style.display = 'none');
+      await cargarRestaurantes();
+      renderRestaurantesTable();
+      switchTab('restaurantes');
+    } else {
+      // Restaurante normal: entra directo a su carta y estadísticas
+      restauranteSeleccionado = data.restaurante_id;
+      await cargarDatos();
+      await cargarCarruselesConfig();
+      renderCarruselesConfig();
+      initRealtimeCarta();
+      switchTab('carta');
+    }
+
+  } catch (err) { showLoginError(); }
+}
+
+function showLoginError() {
+  document.getElementById('login-error').classList.add('show');
+  setTimeout(() => document.getElementById('login-error').classList.remove('show'), 3000);
+}
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('login-screen').classList.remove('hide');
+  document.getElementById('admin-app').classList.remove('show');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+
+
+// ─── CARGAR DATOS ─────────────────────────────────────────────────────────────
+async function cargarDatos() {
+  await Promise.all([cargarCarta()]);
+  renderStats();
+  renderCartaTable();
+}
+
+async function cargarCarta() {
+  let query = sb.from('carta').select('*').order('categoria').order('orden');
+  if (currentUser.role === 'restaurante') {
+    query = query.eq('restaurante_id', currentUser.restaurante_id);
+  } else if (currentUser.role === 'superadmin' && restauranteSeleccionado) {
+    query = query.eq('restaurante_id', restauranteSeleccionado);
+  }
+  const { data } = await query;
+  cartaData = data || [];
+}
+
+async function cargarRestaurantes() {
+  const { data } = await sb.from('restaurantes').select('*').order('nombre');
+  restaurantesData = data || [];
+}
+
+// ─── SELECCIÓN DE RESTAURANTE (superadmin) ─────────────────────────────────
+async function seleccionarRestaurante(id) {
+  restauranteSeleccionado = id;
+  const r = restaurantesData.find(x => x.id === id);
+  document.getElementById('nombre-restaurante-actual').textContent = r ? r.nombre : 'Cambiar restaurante';
+  document.getElementById('btn-cambiar-restaurante').style.display = 'inline-flex';
+  document.querySelectorAll('.needs-restaurante').forEach(el => el.style.display = '');
+  await Promise.all([cargarCarta(), cargarCarruselesConfig()]);
+  renderStats();
+  renderCartaTable();
+  renderCarruselesConfig();
+  switchTab('carta');
+  initRealtimeCarta();
+}
+
+function volverARestaurantes() {
+  if (realtimeCarta) { sb.removeChannel(realtimeCarta); realtimeCarta = null; }
+  if (realtimeChatIA) { sb.removeChannel(realtimeChatIA); realtimeChatIA = null; }
+  restauranteSeleccionado = null;
+  document.getElementById('btn-cambiar-restaurante').style.display = 'none';
+  document.querySelectorAll('.needs-restaurante').forEach(el => el.style.display = 'none');
+  renderRestaurantesTable();
+  switchTab('restaurantes');
+}
+
+// ─── STATS ────────────────────────────────────────────────────────────────────
+function renderStats() {
+  const activos = cartaData.filter(p => p.activo).length;
+  const inactivos = cartaData.filter(p => !p.activo).length;
+  const categorias = [...new Set(cartaData.map(p => p.categoria))].length;
+  const stats = [
+    { icon:'📋', val:cartaData.length, label:'Total platos' },
+    { icon:'✅', val:activos, label:'Platos activos' },
+    { icon:'⏸️', val:inactivos, label:'Platos inactivos' },
+    { icon:'📂', val:categorias, label:'Categorías' },
+  ];
+  document.getElementById('stats-grid').innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-card-icon">${s.icon}</div>
+      <div class="stat-card-val">${s.val}</div>
+      <div class="stat-card-label">${s.label}</div>
+    </div>`).join('');
+}
+
+// ─── CARTA TABLE ──────────────────────────────────────────────────────────────
+function renderCartaTable() {
+  const filtro = document.getElementById('filter-categoria').value;
+  const datos = filtro ? cartaData.filter(p => p.categoria === filtro) : cartaData;
+  const BADGE_LABELS = {bestseller:'⭐ Popular', new:'✨ Nuevo', hot:'🔥 Top'};
+
+  if (!datos.length) {
+    document.getElementById('carta-table-wrap').innerHTML = `<div class="empty-state"><span class="empty-state-icon">📋</span>No hay platos en esta categoría.</div>`;
+    return;
+  }
+
+  document.getElementById('carta-table-wrap').innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Plato</th>
+          <th>Categoría</th>
+          <th>Precio</th>
+          <th>Badge</th>
+          <th>Activo</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${datos.map(p => `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <img src="${p.imagen||''}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0" onerror="this.src='https://images.unsplash.com/photo-1513104890138-7c749659a591?w=80&q=60'">
+                <div>
+                  <div style="font-weight:800;font-size:14px">${p.nombre}</div>
+                  <div style="font-size:11px;color:var(--text-soft)">${(p.descripcion||'').substring(0,50)}…</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="cat-chip">${p.categoria}</span></td>
+            <td>
+              <div class="inline-edit">
+                <input class="inline-input price" type="number" value="${Number(p.precio).toFixed(2)}" step="0.10" min="0" onchange="cambiarPrecio('${p.id}', this.value)" title="Cambia el precio y pulsa Enter">
+                <span style="font-size:12px;color:var(--text-soft)">€</span>
+              </div>
+            </td>
+            <td>${p.badge ? `<span class="badge badge-active">${BADGE_LABELS[p.badge]||p.badge}</span>` : '<span style="color:#ccc;font-size:12px">—</span>'}</td>
+            <td>
+              <label class="toggle">
+                <input type="checkbox" ${p.activo?'checked':''} onchange="toggleActivo('${p.id}', this.checked)">
+                <span class="toggle-slider"></span>
+              </label>
+            </td>
+            <td>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" onclick="editarPlato('${p.id}')">✏️ Editar</button>
+                <button class="btn btn-danger btn-sm" onclick="eliminarPlato('${p.id}', '${p.nombre.replace(/'/g,"\\'")}')">🗑️</button>
+              </div>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ─── CAMBIAR PRECIO RÁPIDO ────────────────────────────────────────────────────
+async function cambiarPrecio(id, valor) {
+  const precio = parseFloat(valor);
+  if (isNaN(precio) || precio < 0) return;
+  const { error } = await sb.from('carta').update({ precio }).eq('id', id);
+  if (!error) {
+    const idx = cartaData.findIndex(p => p.id === id);
+    if (idx >= 0) cartaData[idx].precio = precio;
+    showToast('✅ Precio actualizado', 'success');
+    renderStats();
+  } else {
+    showToast('❌ Error al actualizar', 'error');
+  }
+}
+
+// ─── TOGGLE ACTIVO ────────────────────────────────────────────────────────────
+async function toggleActivo(id, activo) {
+  const { error } = await sb.from('carta').update({ activo }).eq('id', id);
+  if (!error) {
+    const idx = cartaData.findIndex(p => p.id === id);
+    if (idx >= 0) cartaData[idx].activo = activo;
+    showToast(activo ? '✅ Plato activado' : '⏸️ Plato desactivado', 'success');
+    renderStats();
+  }
+}
+
+// ─── MODAL NUEVO/EDITAR PLATO ─────────────────────────────────────────────────
+function abrirModalNuevoPlato() {
+  editingPlatoId = null;
+  document.getElementById('modal-plato-title').textContent = 'Nuevo plato';
+  document.getElementById('plato-id').value = '';
+  document.getElementById('plato-id').disabled = false;
+  document.getElementById('plato-nombre').value = '';
+  document.getElementById('plato-desc').value = '';
+  document.getElementById('plato-precio').value = '';
+  document.getElementById('plato-img').value = '';
+  document.getElementById('plato-img-preview').classList.remove('show');
+  document.getElementById('plato-badge').value = '';
+  document.getElementById('plato-orden').value = '';
+  document.getElementById('plato-es-barra').checked = false;
+  document.getElementById('plato-activo').checked = true;
+  document.querySelectorAll('.alergen-check').forEach(el => el.classList.remove('selected'));
+  document.getElementById('modal-plato').classList.add('open');
+}
+
+function editarPlato(id) {
+  const plato = cartaData.find(p => p.id === id);
+  if (!plato) return;
+  editingPlatoId = id;
+  document.getElementById('modal-plato-title').textContent = 'Editar plato';
+  document.getElementById('plato-id').value = plato.id;
+  document.getElementById('plato-id').disabled = true;
+  document.getElementById('plato-nombre').value = plato.nombre || '';
+  document.getElementById('plato-desc').value = plato.descripcion || '';
+  document.getElementById('plato-precio').value = plato.precio || '';
+  document.getElementById('plato-img').value = plato.imagen || '';
+  document.getElementById('plato-badge').value = plato.badge || '';
+  document.getElementById('plato-orden').value = plato.orden || '';
+  document.getElementById('plato-categoria').value = plato.categoria || 'pizzas';
+  document.getElementById('plato-es-barra').checked = plato.es_barra || false;
+  document.getElementById('plato-activo').checked = plato.activo !== false;
+  const preview = document.getElementById('plato-img-preview');
+  if (plato.imagen) { preview.src = plato.imagen; preview.classList.add('show'); }
+  else { preview.classList.remove('show'); }
+  const alergenos = Array.isArray(plato.alergenos) ? plato.alergenos : [];
+  document.querySelectorAll('.alergen-check').forEach(el => {
+    el.classList.toggle('selected', alergenos.includes(el.dataset.val));
+  });
+  document.getElementById('modal-plato').classList.add('open');
+}
+
+async function guardarPlato() {
+  const btn = document.getElementById('btn-guardar-plato');
+  btn.innerHTML = '<span class="spinner"></span> Guardando...';
+  btn.disabled = true;
+
+  const id = document.getElementById('plato-id').value.trim();
+  const nombre = document.getElementById('plato-nombre').value.trim();
+  const precio = parseFloat(document.getElementById('plato-precio').value);
+  if (!id || !nombre || isNaN(precio)) {
+    showToast('❌ Rellena los campos obligatorios', 'error');
+    btn.innerHTML = 'Guardar plato'; btn.disabled = false; return;
+  }
+
+  const alergenos = [...document.querySelectorAll('.alergen-check.selected')].map(el => el.dataset.val);
+  const platoData = {
+    nombre,
+    descripcion: document.getElementById('plato-desc').value.trim(),
+    precio,
+    categoria: document.getElementById('plato-categoria').value,
+    imagen: document.getElementById('plato-img').value.trim(),
+    badge: document.getElementById('plato-badge').value || null,
+    orden: parseInt(document.getElementById('plato-orden').value) || 1,
+    es_barra: document.getElementById('plato-es-barra').checked,
+    activo: document.getElementById('plato-activo').checked,
+    alergenos,
+    restaurante_id: currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado,
+  };
+
+  let error;
+  if (editingPlatoId) {
+    ({ error } = await sb.from('carta').update(platoData).eq('id', editingPlatoId));
+  } else {
+    ({ error } = await sb.from('carta').insert({ id, ...platoData }));
+  }
+
+  btn.innerHTML = 'Guardar plato'; btn.disabled = false;
+
+  if (!error) {
+    showToast('✅ Plato guardado correctamente', 'success');
+    cerrarModal('modal-plato');
+    await cargarCarta();
+    renderCartaTable();
+    renderStats();
+  } else {
+    showToast('❌ Error: ' + (error.message || 'Error desconocido'), 'error');
+  }
+}
+
+async function eliminarPlato(id, nombre) {
+  if (!confirm(`¿Seguro que quieres eliminar "${nombre}"? Esta acción no se puede deshacer.`)) return;
+  const { error } = await sb.from('carta').delete().eq('id', id);
+  if (!error) {
+    cartaData = cartaData.filter(p => p.id !== id);
+    renderCartaTable();
+    renderStats();
+    showToast('🗑️ Plato eliminado', 'success');
+  } else {
+    showToast('❌ Error al eliminar', 'error');
+  }
+}
+
+function previewImg() {
+  const url = document.getElementById('plato-img').value;
+  const preview = document.getElementById('plato-img-preview');
+  if (url) { preview.src = url; preview.classList.add('show'); }
+  else { preview.classList.remove('show'); }
+}
+
+function toggleAlergen(el) {
+  el.classList.toggle('selected');
+}
+
+// ─── PREGUNTAS IA ─────────────────────────────────────────────────────────
+let realtimeChatIA = null;
+
+async function cargarPreguntasIA() {
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+  const { data, count } = await sb.from('chat_ia_logs')
+    .select('*', { count: 'exact' })
+    .eq('restaurante_id', restId)
+    .order('fecha', { ascending: false })
+    .limit(100);
+  const totalEl = document.getElementById('stat-total-preguntas-ia');
+  if (totalEl) totalEl.textContent = count != null ? count : (data || []).length;
+
+  // Desglose: preguntas al chef (chat general)
+  const todas = data || [];
+  const general = todas.filter(c => !c.plato_relacionado);
+  const chefEl = document.getElementById('stat-preguntas-chef');
+  if (chefEl) chefEl.textContent = general.length;
+
+  renderPreguntasIA(todas);
+  renderPreguntasPorPlato(todas);
+  renderPreguntasChef(general);
+
+  if (!realtimeChatIA) {
+    realtimeChatIA = sb.channel('admin-chat-ia-' + restId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_ia_logs', filter: `restaurante_id=eq.${restId}` }, () => {
+        if (document.getElementById('tab-preguntas-ia').style.display !== 'none') cargarPreguntasIA();
+      })
+      .subscribe();
+  }
+}
+
+// ─── PREGUNTAS POR PLATO - VERSIÓN SIMPLE (Estadísticas, ambos roles) ───────
+async function cargarPreguntasPorPlatoSimple() {
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+  const el = document.getElementById('preguntas-por-plato-simple-wrap');
+  if (!el) return;
+
+  const { data } = await sb.from('chat_ia_logs')
+    .select('plato_relacionado')
+    .eq('restaurante_id', restId)
+    .not('plato_relacionado', 'is', null)
+    .limit(2000);
+
+  const conPlato = data || [];
+  if (!conPlato.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">📋</span>Aún no hay preguntas sobre platos concretos.</div>`;
+    return;
+  }
+  const porPlato = {};
+  conPlato.forEach(c => { porPlato[c.plato_relacionado] = (porPlato[c.plato_relacionado] || 0) + 1; });
+  const platos = Object.entries(porPlato).sort((a,b) => b[1] - a[1]);
+  const max = Math.max(...platos.map(p => p[1]), 1);
+
+  el.innerHTML = platos.map(([nombre, cantidad]) => `
+    <div style="padding:12px 20px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div style="font-weight:800;font-size:13px">${nombre}</div>
+        <span style="background:rgba(46,125,50,.1);color:var(--green);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${cantidad} ${cantidad === 1 ? 'pregunta' : 'preguntas'}</span>
+      </div>
+      <div style="background:#f0e8e0;border-radius:20px;height:8px;overflow:hidden"><div style="background:var(--green);height:100%;width:${Math.round(cantidad/max*100)}%;border-radius:20px"></div></div>
+    </div>
+  `).join('');
+}
+
+// ─── PREGUNTAS POR PLATO (solo superadmin) ──────────────────────────────────
+function renderPreguntasPorPlato(data) {
+  const el = document.getElementById('preguntas-por-plato-wrap');
+  if (!el) return;
+  const conPlato = data.filter(c => c.plato_relacionado);
+  if (!conPlato.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">📋</span>Aún no hay preguntas sobre platos concretos.</div>`;
+    return;
+  }
+  // Agrupar por plato
+  const porPlato = {};
+  conPlato.forEach(c => {
+    if (!porPlato[c.plato_relacionado]) porPlato[c.plato_relacionado] = [];
+    porPlato[c.plato_relacionado].push(c);
+  });
+  const platos = Object.entries(porPlato).sort((a,b) => b[1].length - a[1].length);
+
+  el.innerHTML = platos.map(([nombre, preguntas], i) => `
+    <div style="border-bottom:1px solid var(--border)">
+      <div style="padding:12px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="togglePreguntasPlato(${i})">
+        <div style="font-weight:800;font-size:13px">${nombre}</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="background:rgba(46,125,50,.1);color:var(--green);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${preguntas.length} preguntas</span>
+          <span style="font-size:12px;color:var(--text-soft)" id="plato-arrow-${i}">▼</span>
+        </div>
+      </div>
+      <div id="plato-preguntas-${i}" style="display:none;padding:0 20px 12px;background:#faf8f5">
+        ${preguntas.map(c => {
+          const fecha = new Date(c.fecha).toLocaleString('es-ES', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+          return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+            <div style="font-size:12px;font-weight:700;margin-bottom:2px">${c.pregunta} <span style="color:var(--text-soft);font-weight:400">· ${fecha}</span></div>
+            <div style="font-size:12px;color:var(--text-soft)">💬 ${c.respuesta || '—'}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderPreguntasChef(data) {
+  const el = document.getElementById('preguntas-chef-wrap');
+  if (!el) return;
+  if (!data.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">👨‍🍳</span>Aún no hay preguntas al chat general.</div>`;
+    return;
+  }
+  el.innerHTML = data.map(c => {
+    const fecha = new Date(c.fecha).toLocaleString('es-ES', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+    return `<div style="padding:14px 20px;border-bottom:1px solid var(--border)">
+      <div style="font-size:11px;color:var(--text-soft);margin-bottom:4px">${fecha}</div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:4px">${c.pregunta}</div>
+      <div style="font-size:13px;color:var(--text-soft)">💬 ${c.respuesta || '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleSeccionChef() {
+  const body = document.getElementById('preguntas-chef-body');
+  const arrow = document.getElementById('chef-arrow');
+  if (!body) return;
+  const visible = body.style.display !== 'none';
+  body.style.display = visible ? 'none' : 'block';
+  if (arrow) arrow.textContent = visible ? '▼' : '▲';
+}
+
+function togglePreguntasPlato(i) {
+  const el = document.getElementById('plato-preguntas-' + i);
+  const arrow = document.getElementById('plato-arrow-' + i);
+  if (!el) return;
+  const visible = el.style.display !== 'none';
+  el.style.display = visible ? 'none' : 'block';
+  if (arrow) arrow.textContent = visible ? '▼' : '▲';
+}
+
+// ─── PREGUNTAS FRECUENTES (agrupadas con IA) ────────────────────────────────
+async function cargarPreguntasFrecuentes() {
+  const contenedores = ['preguntas-frecuentes-wrap', 'preguntas-frecuentes-wrap-estad']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  if (!contenedores.length) return;
+
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+
+  contenedores.forEach(el => {
+    el.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-soft);font-size:13px">Cargando...</div>`;
+  });
+
+  try {
+    // Traer TODAS las preguntas con categoría de una vez (categorías + preguntas completas)
+    const { data: cats } = await sb.from('chat_ia_logs')
+      .select('categoria, subcategoria, pregunta, respuesta, plato_relacionado, fecha')
+      .eq('restaurante_id', restId)
+      .not('categoria', 'is', null)
+      .order('fecha', { ascending: false })
+      .limit(500);
+
+    if (!cats || !cats.length) {
+      contenedores.forEach(el => {
+        el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">❓</span>Aún no hay preguntas clasificadas. Las nuevas preguntas se clasificarán automáticamente.</div>`;
+      });
+      return;
+    }
+
+    // Normalizar categorías antiguas a las nuevas equivalentes
+    const CAT_NORMALIZE = {
+      alergenos_y_dieta: 'alergenos',
+      dieta: 'alergenos',
+      vegano: 'vegano_vegetariano',
+      vegetariano: 'vegano_vegetariano'
+    };
+
+    // Agrupar por categoría normalizada, guardando también las preguntas completas
+    todasLasPreguntasPorCat = {};
+    const grupos = {};
+    cats.forEach(c => {
+      const catRaw = c.categoria || 'otros';
+      const cat = CAT_NORMALIZE[catRaw] || catRaw;
+      if (!grupos[cat]) grupos[cat] = { categoria: cat, subcategorias: {}, total: 0 };
+      grupos[cat].total++;
+      if (c.subcategoria) {
+        grupos[cat].subcategorias[c.subcategoria] = (grupos[cat].subcategorias[c.subcategoria] || 0) + 1;
+      }
+      // Guardar pregunta completa para el expandible
+      if (!todasLasPreguntasPorCat[cat]) todasLasPreguntasPorCat[cat] = [];
+      todasLasPreguntasPorCat[cat].push(c);
+    });
+
+    const arr = Object.values(grupos).sort((a,b) => b.total - a.total);
+    contenedores.forEach(el => renderGruposFrecuentes(el, arr));
+  } catch(e) {
+    contenedores.forEach(el => {
+      el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">⚠️</span>No se pudo cargar en este momento.</div>`;
+    });
+  }
+}
+
+// Etiquetas legibles para categorías
+const CAT_LABELS = {
+  // Categorías actuales
+  alergenos_y_dieta: 'Alérgenos',
+  alergenos: 'Alérgenos',
+  vegano_vegetariano: 'Vegano / Vegetariano',
+  // Compatibilidad con datos antiguos
+  dieta: 'Alérgenos',
+  vegano: 'Vegano / Vegetariano',
+  vegetariano: 'Vegano / Vegetariano',
+  // Resto de categorías
+  ingredientes: 'Ingredientes',
+  recomendaciones: 'Recomendaciones',
+  platos_populares: 'Platos populares',
+  precio: 'Precio / presupuesto',
+  tamano: 'Tamaño de la ración',
+  calorias: 'Calorías / nutrición',
+  picante: 'Nivel de picante',
+  disponibilidad: 'Disponibilidad',
+  bebidas: 'Bebidas',
+  postres: 'Postres',
+  tiempos: 'Tiempos de espera',
+  personalizacion: 'Personalización del plato',
+  menu: 'Menú / carta',
+  ninos: 'Menú infantil',
+  otros: 'Otras preguntas'
+};
+
+// Cache de todas las preguntas por categoría (se carga de una vez)
+let todasLasPreguntasPorCat = {};
+
+function toggleCategoria(i) {
+  const body = document.getElementById('cat-body-' + i);
+  const arrow = document.getElementById('cat-arrow-' + i);
+  if (!body) return;
+  const visible = body.style.display !== 'none';
+  body.style.display = visible ? 'none' : 'block';
+  if (arrow) arrow.textContent = visible ? '▼' : '▲';
+}
+
+function toggleCat(uid) {
+  var body = document.getElementById('cb_' + uid);
+  var arrow = document.getElementById('ca_' + uid);
+  if (!body) return;
+  var visible = body.style.display !== 'none';
+  body.style.display = visible ? 'none' : 'block';
+  if (arrow) arrow.textContent = visible ? '▼' : '▲';
+}
+
+let renderGruposFrecuentesCounter = 0;
+
+function renderGruposFrecuentes(el, grupos) {
+  if (!grupos.length) {
+    el.innerHTML = '<div class="empty-state"><span class="empty-state-icon">❓</span>No hay suficientes preguntas clasificadas todavía.</div>';
+    return;
+  }
+  var prefix = 'fc' + (renderGruposFrecuentesCounter++);
+  var max = Math.max.apply(null, grupos.map(function(g){return g.total;}));
+  if (max < 1) max = 1;
+  el.innerHTML = grupos.map(function(g, i) {
+    var uid = prefix + '_' + i;
+    var label = CAT_LABELS[g.categoria] || g.categoria;
+    var topSub = Object.entries(g.subcategorias || {}).sort(function(a,b){return b[1]-a[1];})[0];
+    var preguntasHtml = (todasLasPreguntasPorCat[g.categoria]||[]).map(function(c) {
+      var fecha = new Date(c.fecha).toLocaleString('es-ES', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+      return '<div style="padding:10px 20px;border-top:1px solid var(--border);background:#faf8f5">'
+        + '<div style="font-size:11px;color:var(--text-soft);margin-bottom:3px">' + fecha + (c.plato_relacionado ? ' · ' + c.plato_relacionado : '') + '</div>'
+        + '<div style="font-weight:700;font-size:13px;margin-bottom:3px">' + (c.pregunta||'') + '</div>'
+        + '<div style="font-size:12px;color:var(--text-soft)">' + (c.respuesta||'—') + '</div>'
+        + '</div>';
+    }).join('');
+    var pct = Math.round(g.total / max * 100);
+    return '<div style="border-bottom:1px solid var(--border)">'
+      + '<div style="padding:12px 20px;cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="toggleCat(' + "'" + uid + "'" + ')">'
+      + '<div>'
+      + '<div style="font-weight:800;font-size:13px;margin-bottom:3px">' + label + '</div>'
+      + (topSub ? '<div style="font-size:11px;color:var(--text-soft)">Más frecuente: ' + topSub[0].replace(/_/g,' ') + '</div>' : '')
+      + '<div style="background:#f0e8e0;border-radius:20px;height:6px;overflow:hidden;width:120px;margin-top:6px"><div style="background:var(--red);height:100%;width:' + pct + '%;border-radius:20px"></div></div>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">'
+      + '<span style="background:rgba(200,16,46,.1);color:var(--red);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">' + g.total + ' ' + (g.total===1?'pregunta':'preguntas') + '</span>'
+      + '<span id="ca_' + uid + '" style="font-size:12px;color:var(--text-soft)">▼</span>'
+      + '</div></div>'
+      + '<div id="cb_' + uid + '" style="display:none">' + preguntasHtml + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+function renderPreguntasIA(data) {
+  const el = document.getElementById('preguntas-ia-wrap');
+  if (!data.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">💬</span>Aún no hay preguntas registradas.</div>`;
+    return;
+  }
+  el.innerHTML = data.map(c => {
+    const fecha = new Date(c.fecha).toLocaleString('es-ES', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+    return `<div style="padding:14px 20px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          ${c.plato_relacionado ? `<span class="cat-chip">${c.plato_relacionado}</span>` : `<span class="cat-chip" style="background:rgba(46,125,50,.1);color:var(--green)">Chat general</span>`}
+          ${c.categoria ? `<span class="cat-chip" style="background:rgba(93,64,55,.08);color:#5d4037">${CAT_LABELS[c.categoria] || c.categoria}</span>` : ''}
+          <span style="font-size:11px;color:var(--text-soft)">${fecha}</span>
+        </div>
+      </div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:4px">${c.pregunta}</div>
+      <div style="font-size:13px;color:var(--text-soft)">💬 ${c.respuesta || '—'}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── CONFIGURACIÓN DE CARRUSELES ────────────────────────────────────────────
+const CARRUSEL_LABELS = {
+  recomendado_hoy: { titulo: '⭐ Recomendado hoy', subtitulo: 'Un plato de cada sección que quizás no has probado' },
+  favoritos_semana: { titulo: '🔥 Los favoritos de la semana', subtitulo: 'Lo que arrasa cada semana' },
+};
+const CATEGORIAS_CARTA = ['pizzas','pastas','entrantes','ensaladas','postres','bebidas'];
+
+async function cargarCarruselesConfig() {
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+  const { data } = await sb.from('carrusel_config').select('*').eq('restaurante_id', restId);
+  carruselesConfig = { recomendado_hoy: null, favoritos_semana: null };
+  (data || []).forEach(c => { carruselesConfig[c.carrusel] = c; });
+
+  // Si no existe configuración aún, crear una por defecto
+  for (const tipo of ['recomendado_hoy', 'favoritos_semana']) {
+    if (!carruselesConfig[tipo]) {
+      const slots = tipo === 'recomendado_hoy'
+        ? CATEGORIAS_CARTA.map(cat => ({ modo: 'auto', categoria: cat }))
+        : CATEGORIAS_CARTA.filter(c => c !== 'bebidas').map(cat => ({ modo: 'auto', categoria: cat }));
+      const nuevo = {
+        restaurante_id: restId,
+        carrusel: tipo,
+        titulo: CARRUSEL_LABELS[tipo].titulo,
+        subtitulo: CARRUSEL_LABELS[tipo].subtitulo,
+        slots,
+      };
+      const { data: inserted } = await sb.from('carrusel_config').insert(nuevo).select().single();
+      carruselesConfig[tipo] = inserted || nuevo;
+    }
+  }
+}
+
+function renderCarruselesConfig() {
+  const wrap = document.getElementById('carruseles-config-wrap');
+  if (!wrap) return;
+  // Guardar las posiciones de scroll horizontal de cada carrusel antes de re-renderizar
+  const scrollPos = {};
+  wrap.querySelectorAll('.carrusel-slots').forEach((el, i) => { scrollPos[i] = el.scrollLeft; });
+
+  wrap.innerHTML = ['recomendado_hoy', 'favoritos_semana'].map(tipo => renderCarruselSeccion(tipo)).join('<hr style="border:none;border-top:1px solid var(--border);margin:20px 0">');
+
+  // Restaurar las posiciones de scroll tras re-renderizar
+  wrap.querySelectorAll('.carrusel-slots').forEach((el, i) => { if (scrollPos[i]) el.scrollLeft = scrollPos[i]; });
+}
+
+function renderCarruselSeccion(tipo) {
+  const cfg = carruselesConfig[tipo] || { titulo: '', subtitulo: '', slots: [] };
+  const slots = cfg.slots || [];
+  const platosOptions = cartaData.map(p => `<option value="${p.id}">${p.nombre} (${p.categoria})</option>`).join('');
+
+  const slotsHTML = slots.map((slot, i) => `
+    <div class="carrusel-slot">
+      <div class="carrusel-slot-mode">
+        <button class="carrusel-slot-mode-btn ${slot.modo === 'auto' ? 'active' : ''}" onclick="cambiarModoSlot('${tipo}', ${i}, 'auto')">Automático</button>
+        <button class="carrusel-slot-mode-btn ${slot.modo === 'manual' ? 'active' : ''}" onclick="cambiarModoSlot('${tipo}', ${i}, 'manual')">Manual</button>
+      </div>
+      ${slot.modo === 'auto' ? `
+        <select onchange="cambiarCategoriaSlot('${tipo}', ${i}, this.value)">
+          ${CATEGORIAS_CARTA.map(c => `<option value="${c}" ${slot.categoria===c?'selected':''}>${c.charAt(0).toUpperCase()+c.slice(1)}</option>`).join('')}
+        </select>
+        <div style="font-size:10px;color:var(--text-soft);margin-bottom:6px">Se elige solo según popularidad/menos vendido</div>
+      ` : `
+        <select onchange="cambiarPlatoSlot('${tipo}', ${i}, this.value)">
+          <option value="">— Elegir plato —</option>
+          ${cartaData.map(p => `<option value="${p.id}" ${slot.plato_id===p.id?'selected':''}>${p.nombre}</option>`).join('')}
+        </select>
+      `}
+      <button class="carrusel-slot-remove" onclick="quitarSlot('${tipo}', ${i})">🗑️ Quitar</button>
+    </div>
+  `).join('');
+
+  return `
+    <div>
+      <div class="carrusel-titulo-inputs">
+        <input type="text" placeholder="Título del carrusel" value="${(cfg.titulo||'').replace(/"/g,'&quot;')}" onchange="cambiarTituloCarrusel('${tipo}', 'titulo', this.value)">
+        <input type="text" placeholder="Subtítulo" value="${(cfg.subtitulo||'').replace(/"/g,'&quot;')}" onchange="cambiarTituloCarrusel('${tipo}', 'subtitulo', this.value)">
+      </div>
+      <div class="carrusel-slots">
+        ${slotsHTML}
+        <div class="carrusel-slot-add" onclick="añadirSlot('${tipo}')" title="Añadir plato">+</div>
+      </div>
+    </div>
+  `;
+}
+
+function cambiarTituloCarrusel(tipo, campo, valor) {
+  carruselesConfig[tipo][campo] = valor;
+  guardarCarruselConfig(tipo);
+}
+
+function cambiarModoSlot(tipo, idx, modo) {
+  const slot = carruselesConfig[tipo].slots[idx];
+  slot.modo = modo;
+  if (modo === 'auto' && !slot.categoria) slot.categoria = CATEGORIAS_CARTA[0];
+  if (modo === 'manual') { delete slot.categoria; }
+  renderCarruselesConfig();
+  guardarCarruselConfig(tipo);
+}
+
+function cambiarCategoriaSlot(tipo, idx, categoria) {
+  carruselesConfig[tipo].slots[idx].categoria = categoria;
+  guardarCarruselConfig(tipo);
+}
+
+function cambiarPlatoSlot(tipo, idx, platoId) {
+  carruselesConfig[tipo].slots[idx].plato_id = platoId;
+  guardarCarruselConfig(tipo);
+}
+
+function añadirSlot(tipo) {
+  carruselesConfig[tipo].slots.push({ modo: 'auto', categoria: CATEGORIAS_CARTA[0] });
+  renderCarruselesConfig();
+  guardarCarruselConfig(tipo);
+}
+
+function quitarSlot(tipo, idx) {
+  carruselesConfig[tipo].slots.splice(idx, 1);
+  renderCarruselesConfig();
+  guardarCarruselConfig(tipo);
+}
+
+async function guardarCarruselConfig(tipo) {
+  const cfg = carruselesConfig[tipo];
+  const { error } = await sb.from('carrusel_config')
+    .update({ titulo: cfg.titulo, subtitulo: cfg.subtitulo, slots: cfg.slots, updated_at: new Date().toISOString() })
+    .eq('restaurante_id', cfg.restaurante_id)
+    .eq('carrusel', tipo);
+  if (!error) showToast('✅ Carrusel actualizado', 'success');
+  else showToast('❌ Error al guardar: ' + error.message, 'error');
+}
+
+// ─── PEDIDOS EN TIEMPO REAL ───────────────────────────────────────────────────
+function initRealtimeCarta() {
+  if (realtimeCarta) { sb.removeChannel(realtimeCarta); realtimeCarta = null; }
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  realtimeCarta = sb.channel('admin-carta-' + restId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'carta', filter: `restaurante_id=eq.${restId}` }, (payload) => {
+      // Actualizar cartaData en memoria sin recargar todo
+      if (payload.eventType === 'INSERT') {
+        cartaData.push(payload.new);
+      } else if (payload.eventType === 'UPDATE') {
+        const idx = cartaData.findIndex(p => p.id === payload.new.id);
+        if (idx >= 0) cartaData[idx] = payload.new;
+        else cartaData.push(payload.new);
+      } else if (payload.eventType === 'DELETE') {
+        cartaData = cartaData.filter(p => p.id !== payload.old.id);
+      }
+      renderStats();
+      renderCartaTable();
+      showToast('🔄 Carta actualizada en vivo', 'success');
+    })
+    .subscribe();
+}
+
+// ─── RESTAURANTES ─────────────────────────────────────────────────────────────
+function renderRestaurantesTable() {
+  if (!restaurantesData.length) {
+    document.getElementById('restaurantes-table-wrap').innerHTML = `<div class="empty-state"><span class="empty-state-icon">🏪</span>No hay restaurantes aún.</div>`;
+    return;
+  }
+  document.getElementById('restaurantes-table-wrap').innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Google Review</th><th>Estado</th></tr></thead>
+      <tbody>
+        ${restaurantesData.map(r=>`<tr style="cursor:pointer" onclick="seleccionarRestaurante('${r.id}')" title="Entrar a gestionar ${r.nombre}">
+          <td style="font-family:monospace;font-size:12px">${r.id}</td>
+          <td style="font-weight:700">${r.nombre}</td>
+          <td><span class="badge ${r.tipo==='autopedido'?'badge-restaurante':'badge-active'}">${r.tipo==='autopedido'?'🍳 Autopedido':'📋 Normal'}</span></td>
+          <td style="font-size:12px;color:var(--text-soft)">${r.google_review_url?'✅ Configurado':'—'}</td>
+          <td><span class="badge ${r.activo?'badge-active':'badge-inactive'}">${r.activo?'Activo':'Inactivo'}</span></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function abrirModalNuevoRestaurante() {
+  document.getElementById('rest-id').value = '';
+  document.getElementById('rest-nombre').value = '';
+  document.getElementById('rest-google').value = '';
+  document.getElementById('rest-tipo').value = 'normal';
+  document.getElementById('modal-restaurante').classList.add('open');
+}
+
+async function guardarRestaurante() {
+  const id = document.getElementById('rest-id').value.trim();
+  const nombre = document.getElementById('rest-nombre').value.trim();
+  if (!id || !nombre) { showToast('❌ Rellena los campos obligatorios', 'error'); return; }
+  const { error } = await sb.from('restaurantes').insert({
+    id, nombre,
+    google_review_url: document.getElementById('rest-google').value.trim() || null,
+    tipo: document.getElementById('rest-tipo').value,
+  });
+  if (!error) {
+    showToast('✅ Restaurante creado', 'success');
+    cerrarModal('modal-restaurante');
+    await cargarRestaurantes();
+    renderRestaurantesTable();
+    renderStats();
+  } else {
+    showToast('❌ Error: ' + (error.message || 'ID ya existe'), 'error');
+  }
+}
+
+// ─── TABS ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab).style.display = 'block';
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+
+  if (tab === 'restaurantes') renderRestaurantesTable();
+  if (tab === 'estadisticas') {
+    cargarEstadisticas();
+    if (currentUser.role === 'restaurante') cargarPreguntasFrecuentes();
+    if (currentUser.role === 'superadmin') cargarImpactoRecomendaciones();
+  }
+  if (tab === 'preguntas-ia') { cargarPreguntasIA(); cargarPreguntasFrecuentes(); }
+}
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+});
+
+// ─── ESTADÍSTICAS ─────────────────────────────────────────────────────────
+let rankingPeriodoActual = 'semana';
+let rankingDatos = []; // datos completos calculados, para "cargar más"
+let rankingMostrados = 10;
+
+const PESO_CLIC = 1;
+const PESO_GUARDAR = 4;
+
+// ══ IMPACTO DE LAS RECOMENDACIONES (solo superadmin) ══
+async function cargarImpactoRecomendaciones() {
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+
+  try {
+    const { data } = await sb.from('recom_eventos')
+      .select('tipo_evento, producto_id, producto_nombre, producto_precio, contexto, fecha')
+      .eq('restaurante_id', restId)
+      .order('fecha', { ascending: false })
+      .limit(20000);
+
+    const eventos = data || [];
+
+    if (!eventos.length) {
+      document.getElementById('recom-ventas-total').textContent = '0,00 €';
+      document.getElementById('recom-ventas-sub').textContent = 'Aún no hay datos suficientes';
+      document.getElementById('recom-mostradas').textContent = '0';
+      document.getElementById('recom-añadidas').textContent = '0';
+      document.getElementById('recom-conversion').textContent = '—';
+      document.getElementById('recom-ticket-extra').textContent = '—';
+      ['recom-evolucion-wrap','recom-estrella-wrap','recom-top-dinero-wrap','recom-top-conversion-wrap','recom-top-mostrados-wrap','recom-oportunidad-perdida-wrap','recom-desaprovechados-wrap'].forEach(id => {
+        document.getElementById(id).innerHTML = `<div class="empty-state"><span class="empty-state-icon">📈</span>Aún no hay datos de recomendaciones.</div>`;
+      });
+      return;
+    }
+
+    const mostradas = eventos.filter(e => e.tipo_evento === 'mostrada');
+    const añadidas = eventos.filter(e => e.tipo_evento === 'añadida');
+    const ventasTotal = añadidas.reduce((s, e) => s + Number(e.producto_precio), 0);
+    const conversion = mostradas.length ? (añadidas.length / mostradas.length * 100) : 0;
+    const ticketExtra = añadidas.length ? (ventasTotal / añadidas.length) : 0;
+
+    // ─── Tarjeta destacada + resumen ───
+    document.getElementById('recom-ventas-total').textContent = ventasTotal.toFixed(2).replace('.', ',') + ' €';
+    document.getElementById('recom-ventas-sub').textContent = 'Total histórico · ' + añadidas.length + ' productos añadidos';
+    document.getElementById('recom-mostradas').textContent = mostradas.length;
+    document.getElementById('recom-añadidas').textContent = añadidas.length;
+    document.getElementById('recom-conversion').textContent = conversion.toFixed(1) + '%';
+    document.getElementById('recom-ticket-extra').textContent = ticketExtra.toFixed(2).replace('.', ',') + ' €';
+
+    // ─── Evolución en el tiempo ───
+    const ahora = new Date();
+    const hoy0 = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+    const hace7 = new Date(hoy0); hace7.setDate(hace7.getDate() - 7);
+    const hace30 = new Date(hoy0); hace30.setDate(hace30.getDate() - 30);
+
+    function resumenPeriodo(desde) {
+      const ev = desde ? eventos.filter(e => new Date(e.fecha) >= desde) : eventos;
+      const m = ev.filter(e => e.tipo_evento === 'mostrada').length;
+      const a = ev.filter(e => e.tipo_evento === 'añadida');
+      const v = a.reduce((s, e) => s + Number(e.producto_precio), 0);
+      return { mostradas: m, añadidas: a.length, ventas: v };
+    }
+
+    const periodos = [
+      { label: 'Hoy', data: resumenPeriodo(hoy0) },
+      { label: 'Últimos 7 días', data: resumenPeriodo(hace7) },
+      { label: 'Últimos 30 días', data: resumenPeriodo(hace30) },
+      { label: 'Total histórico', data: resumenPeriodo(null) }
+    ];
+
+    document.getElementById('recom-evolucion-wrap').innerHTML = periodos.map(p => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800;font-size:13px">${p.label}</div>
+        <div style="display:flex;gap:14px;font-size:12px;color:var(--text-soft)">
+          <span>👀 ${p.data.mostradas}</span>
+          <span>🛒 ${p.data.añadidas}</span>
+          <span style="color:var(--red);font-weight:800">${p.data.ventas.toFixed(2).replace('.',',')} €</span>
+        </div>
+      </div>
+    `).join('');
+
+    // ─── Agrupar por producto ───
+    const porProducto = {};
+    eventos.forEach(e => {
+      const key = e.producto_nombre;
+      if (!porProducto[key]) porProducto[key] = { nombre: key, mostradas: 0, añadidas: 0, dinero: 0 };
+      if (e.tipo_evento === 'mostrada') porProducto[key].mostradas++;
+      else { porProducto[key].añadidas++; porProducto[key].dinero += Number(e.producto_precio); }
+    });
+    const productos = Object.values(porProducto).map(p => ({
+      ...p,
+      conversion: p.mostradas ? (p.añadidas / p.mostradas * 100) : 0
+    }));
+
+    // ─── Recomendación estrella del mes ───
+    const hace30Productos = {};
+    eventos.filter(e => new Date(e.fecha) >= hace30).forEach(e => {
+      const key = e.producto_nombre;
+      if (!hace30Productos[key]) hace30Productos[key] = { nombre: key, mostradas: 0, añadidas: 0, dinero: 0 };
+      if (e.tipo_evento === 'mostrada') hace30Productos[key].mostradas++;
+      else { hace30Productos[key].añadidas++; hace30Productos[key].dinero += Number(e.producto_precio); }
+    });
+    const candidatosEstrella = Object.values(hace30Productos).filter(p => p.mostradas >= 3);
+    candidatosEstrella.forEach(p => { p.conversion = p.mostradas ? (p.añadidas / p.mostradas * 100) : 0; });
+    candidatosEstrella.sort((a, b) => (b.dinero * 0.6 + b.conversion * 0.4) - (a.dinero * 0.6 + a.conversion * 0.4));
+    const estrella = candidatosEstrella[0];
+
+    document.getElementById('recom-estrella-wrap').innerHTML = estrella ? `
+      <div style="background:linear-gradient(135deg,#fff8e6,#ffedb3);border:1.5px solid #f0c419;border-radius:18px;padding:18px 20px">
+        <div style="font-size:12px;font-weight:900;color:#8a6d00;margin-bottom:6px">⭐ RECOMENDACIÓN ESTRELLA DEL MES</div>
+        <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:900;margin-bottom:6px">${estrella.nombre}</div>
+        <div style="display:flex;gap:16px;font-size:12px;color:#6b5500;font-weight:700">
+          <span>💰 ${estrella.dinero.toFixed(2).replace('.',',')} € generados</span>
+          <span>📊 ${estrella.conversion.toFixed(1)}% conversión</span>
+        </div>
+      </div>
+    ` : `<div class="empty-state"><span class="empty-state-icon">⭐</span>Aún no hay suficientes datos este mes.</div>`;
+
+    // ─── Top dinero ───
+    const topDinero = [...productos].filter(p => p.dinero > 0).sort((a, b) => b.dinero - a.dinero).slice(0, 10);
+    document.getElementById('recom-top-dinero-wrap').innerHTML = topDinero.length ? topDinero.map((p, i) => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-weight:900;color:${i===0?'var(--gold)':i===1?'#aaa':i===2?'#cd7f32':'var(--text-soft)'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</span>
+          <div>
+            <div style="font-weight:800;font-size:13px">${p.nombre}</div>
+            <div style="font-size:11px;color:var(--text-soft)">${p.añadidas} veces añadido</div>
+          </div>
+        </div>
+        <div style="font-weight:900;color:var(--red);font-size:13px">${p.dinero.toFixed(2).replace('.',',')} €</div>
+      </div>
+    `).join('') : `<div class="empty-state"><span class="empty-state-icon">🏆</span>Sin ventas generadas todavía.</div>`;
+
+    // ─── Mejor conversión (mínimo 3 mostradas para ser significativo) ───
+    const topConversion = [...productos].filter(p => p.mostradas >= 3).sort((a, b) => b.conversion - a.conversion).slice(0, 10);
+    document.getElementById('recom-top-conversion-wrap').innerHTML = topConversion.length ? topConversion.map(p => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <div style="font-weight:800;font-size:13px">${p.nombre}</div>
+          <span style="background:rgba(46,125,50,.1);color:var(--green);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${p.conversion.toFixed(1)}%</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-soft)">${p.mostradas} mostrado · ${p.añadidas} añadido</div>
+      </div>
+    `).join('') : `<div class="empty-state"><span class="empty-state-icon">📊</span>Sin datos suficientes todavía.</div>`;
+
+    // ─── Más mostrados ───
+    const topMostrados = [...productos].sort((a, b) => b.mostradas - a.mostradas).slice(0, 10);
+    document.getElementById('recom-top-mostrados-wrap').innerHTML = topMostrados.length ? topMostrados.map(p => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800;font-size:13px">${p.nombre}</div>
+        <span style="background:#f0e8e0;color:var(--text-soft);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${p.mostradas}</span>
+      </div>
+    `).join('') : `<div class="empty-state"><span class="empty-state-icon">👀</span>Sin datos todavía.</div>`;
+
+    // ─── Top oportunidad perdida: más mostrado pero peor conversión ───
+    const candidatosOportunidad = [...productos].filter(p => p.mostradas >= 5);
+    candidatosOportunidad.sort((a, b) => (b.mostradas * (1 - b.conversion/100)) - (a.mostradas * (1 - a.conversion/100)));
+    const oportunidadPerdida = candidatosOportunidad.slice(0, 5);
+    document.getElementById('recom-oportunidad-perdida-wrap').innerHTML = oportunidadPerdida.length ? oportunidadPerdida.map(p => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border)">
+        <div style="font-weight:800;font-size:13px;margin-bottom:4px">${p.nombre}</div>
+        <div style="font-size:11px;color:var(--text-soft)">Mostrado ${p.mostradas} veces · solo ${p.conversion.toFixed(1)}% de conversión</div>
+      </div>
+    `).join('') : `<div class="empty-state"><span class="empty-state-icon">🎯</span>Sin datos suficientes para detectar oportunidades.</div>`;
+
+    // ─── Productos desaprovechados: conversión <3% con volumen alto ───
+    const desaprovechados = [...productos].filter(p => p.mostradas >= 10 && p.conversion < 3).sort((a, b) => b.mostradas - a.mostradas);
+    document.getElementById('recom-desaprovechados-wrap').innerHTML = desaprovechados.length ? desaprovechados.map(p => `
+      <div style="padding:12px 20px;border-bottom:1px solid var(--border)">
+        <div style="font-weight:800;font-size:13px;margin-bottom:4px">${p.nombre}</div>
+        <div style="font-size:11px;color:var(--text-soft)">Mostrado ${p.mostradas} veces · ${p.conversion.toFixed(1)}% conversión</div>
+      </div>
+    `).join('') : `<div class="empty-state"><span class="empty-state-icon">✅</span>No hay productos desaprovechados detectados.</div>`;
+
+  } catch(e) {
+    console.error('Error cargando impacto de recomendaciones:', e);
+  }
+}
+
+async function cargarEstadisticas() {
+  try {
+    const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+    if (!restId) return;
+
+    // Traer todos los clics del restaurante (hasta un límite razonable)
+    const { data: clicsRaw } = await sb.from('carta_clics')
+      .select('plato_id, plato_nombre, categoria, tipo, fecha')
+      .eq('restaurante_id', restId)
+      .order('fecha', { ascending: false })
+      .limit(5000);
+
+    // Las preguntas IA por plato ya están en carta_clics (tipo='pregunta_ia'),
+    // registradas una vez por cada pregunta enviada — no se combinan con chat_ia_logs
+    // para evitar contar cada pregunta dos veces.
+    const clics = clicsRaw || [];
+    const todasInteracciones = clics.filter(c => c.tipo !== 'sesion');
+
+    // Lunes de esta semana y de la semana pasada
+    const lunes = new Date();
+    const diaSemanaHoy = lunes.getDay();
+    const diff = diaSemanaHoy === 0 ? 6 : diaSemanaHoy - 1;
+    lunes.setDate(lunes.getDate() - diff);
+    lunes.setHours(0,0,0,0);
+
+    const lunesPasado = new Date(lunes);
+    lunesPasado.setDate(lunesPasado.getDate() - 7);
+
+    const clicsEstaSemana = todasInteracciones.filter(c => new Date(c.fecha) >= lunes);
+
+    // Contar sesiones reales (registradas al cargar la carta) de esta semana y la pasada
+    const sesionesEstaSemana = clics.filter(c => c.tipo === 'sesion' && new Date(c.fecha) >= lunes);
+    const sesionesSemanaPasada = clics.filter(c => c.tipo === 'sesion' && new Date(c.fecha) >= lunesPasado && new Date(c.fecha) < lunes);
+    document.getElementById('stat-personas-semana').textContent = sesionesEstaSemana.length;
+
+    // Comparación porcentual vs semana pasada (solo visible para superadmin)
+    const deltaEl = document.getElementById('stat-personas-delta');
+    if (deltaEl) {
+      if (sesionesSemanaPasada.length === 0) {
+        if (sesionesEstaSemana.length > 0) {
+          deltaEl.textContent = '🆕 Sin datos la semana pasada';
+          deltaEl.style.color = 'var(--text-soft)';
+        } else {
+          deltaEl.textContent = '';
+        }
+      } else {
+        const pct = Math.round(((sesionesEstaSemana.length - sesionesSemanaPasada.length) / sesionesSemanaPasada.length) * 100);
+        const signo = pct > 0 ? '+' : '';
+        deltaEl.textContent = (pct >= 0 ? '📈 ' : '📉 ') + signo + pct + '% vs semana pasada';
+        deltaEl.style.color = pct >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+    }
+
+    // Actividad por día de la semana (esta semana)
+    const porDia = [0,0,0,0,0,0,0]; // dom..sab
+    clicsEstaSemana.forEach(c => {
+      const d = new Date(c.fecha).getDay();
+      porDia[d]++;
+    });
+    renderDias(porDia);
+
+    // Calcular ranking para los 3 periodos
+    rankingDatosCache = {
+      semana: calcularRanking(todasInteracciones, lunes),
+      mes: calcularRanking(todasInteracciones, primerDiaMes()),
+      global: calcularRanking(todasInteracciones, null),
+    };
+    rankingDatos = rankingDatosCache[rankingPeriodoActual];
+    rankingMostrados = 10;
+    renderRanking();
+
+  } catch(err) { console.error('Error estadísticas:', err); }
+}
+
+let rankingDatosCache = { semana: [], mes: [], global: [] };
+
+function primerDiaMes() {
+  const d = new Date();
+  d.setDate(1);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function calcularRanking(interacciones, desde) {
+  const filtrados = desde ? interacciones.filter(c => new Date(c.fecha) >= desde) : interacciones;
+  // Agrupar por nombre de plato. La popularidad se basa en clics + guardados
+  // (intención real de pedir); las preguntas IA se muestran aparte, sin peso.
+  const agrupado = {};
+  filtrados.forEach(c => {
+    const clave = c.plato_nombre;
+    if (!agrupado[clave]) {
+      agrupado[clave] = { nombre: c.plato_nombre, categoria: c.categoria, clics: 0, guardados: 0 };
+    }
+    const g = agrupado[clave];
+    if (!g.categoria && c.categoria) g.categoria = c.categoria;
+    if (c.tipo === 'ver_detalle') g.clics++;
+    else if (c.tipo === 'añadir') g.guardados++;
+  });
+  const arr = Object.values(agrupado)
+    .map(g => ({ ...g, puntuacion: g.clics*PESO_CLIC + g.guardados*PESO_GUARDAR }))
+    .sort((a,b) => b.puntuacion - a.puntuacion);
+  const maxPuntuacion = Math.max(...arr.map(a => a.puntuacion), 1);
+  arr.forEach(a => { a.popularidad = Math.round(a.puntuacion / maxPuntuacion * 100); });
+  return arr;
+}
+
+function cambiarRankingPeriodo(periodo) {
+  rankingPeriodoActual = periodo;
+  rankingDatos = rankingDatosCache[periodo] || [];
+  rankingMostrados = 10;
+  document.querySelectorAll('.rank-period-btn').forEach(b => b.classList.toggle('active', b.dataset.period === periodo));
+  renderRanking();
+}
+
+function cargarMasRanking() {
+  rankingMostrados += 10;
+  renderRanking();
+}
+
+function renderRanking() {
+  const el = document.getElementById('ranking-wrap');
+  if (!rankingDatos.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-state-icon">📊</span>Aún no hay datos para este periodo.</div>`;
+    document.getElementById('ranking-cargar-mas-wrap').innerHTML = '';
+    return;
+  }
+  const visibles = rankingDatos.slice(0, rankingMostrados);
+  const esSuperadmin = currentUser.role === 'superadmin';
+
+  if (esSuperadmin) {
+    // Versión detallada con columnas de clics/preguntas/guardados
+    el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>🔖 Guardados</th><th>👆 Clics</th><th>Popularidad</th></tr></thead><tbody>
+      ${visibles.map((p,i) => `<tr>
+        <td style="font-weight:900;color:${i===0?'var(--gold)':i===1?'#aaa':i===2?'#cd7f32':'var(--text-soft)'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
+        <td style="font-weight:800">${p.nombre}</td>
+        <td><span class="cat-chip">${p.categoria||'—'}</span></td>
+        <td><span style="background:rgba(200,16,46,.1);color:var(--red);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${p.guardados}</span></td>
+        <td><span style="background:#f0e8e0;color:var(--text-soft);font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px">${p.clics}</span></td>
+        <td style="width:120px"><div style="background:#f0e8e0;border-radius:20px;height:8px;overflow:hidden"><div style="background:var(--red);height:100%;width:${p.popularidad}%;border-radius:20px"></div></div></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  } else {
+    // Versión simplificada para el cliente: solo nombre, categoría y barra de popularidad
+    el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>Popularidad</th></tr></thead><tbody>
+      ${visibles.map((p,i) => `<tr>
+        <td style="font-weight:900;color:${i===0?'var(--gold)':i===1?'#aaa':i===2?'#cd7f32':'var(--text-soft)'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
+        <td style="font-weight:800">${p.nombre}</td>
+        <td><span class="cat-chip">${p.categoria||'—'}</span></td>
+        <td style="width:180px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="flex:1;background:#f0e8e0;border-radius:20px;height:10px;overflow:hidden"><div style="background:var(--red);height:100%;width:${p.popularidad}%;border-radius:20px"></div></div>
+            <span style="font-size:12px;font-weight:800;color:var(--text-soft);width:36px;text-align:right">${p.popularidad}%</span>
+          </div>
+        </td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  }
+
+  const cargarMasEl = document.getElementById('ranking-cargar-mas-wrap');
+  if (rankingMostrados < rankingDatos.length) {
+    cargarMasEl.innerHTML = `<button class="btn btn-ghost" onclick="cargarMasRanking()">Cargar más (${rankingDatos.length - rankingMostrados} restantes)</button>`;
+  } else {
+    cargarMasEl.innerHTML = '';
+  }
+}
+
+function renderDias(porDia) {
+  const el = document.getElementById('dias-wrap');
+  const dias = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const max = Math.max(...porDia, 1);
+  el.innerHTML = dias.map((nombre, i) => {
+    const val = porDia[i] || 0;
+    const pct = Math.round(val/max*100);
+    const hoy = new Date().getDay() === i;
+    return `<div style="flex:1;min-width:60px;text-align:center;background:${hoy?'rgba(200,16,46,.06)':'#faf6f1'};border:${hoy?'2px solid var(--red)':'2px solid #e8ddd0'};border-radius:12px;padding:12px 8px">
+      <div style="font-size:11px;font-weight:800;color:var(--text-soft);margin-bottom:8px">${nombre}</div>
+      <div style="background:#f0e8e0;border-radius:4px;height:60px;display:flex;align-items:flex-end;overflow:hidden;margin-bottom:6px">
+        <div style="background:var(--red);width:100%;height:${pct}%;border-radius:4px;opacity:${pct>0?1:.2}"></div>
+      </div>
+      <div style="font-size:13px;font-weight:900;color:var(--dark)">${val}</div>
+    </div>`;
+  }).join('');
+}
+
+
+let toastTimer;
+function showToast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
