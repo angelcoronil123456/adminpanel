@@ -178,11 +178,59 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
 
 /* RESPONSIVE */
 @media(max-width:600px){
+  /* TOPBAR */
+  .topbar{padding:0 12px;height:52px}
+  .topbar-logo{font-size:16px}
+  .topbar-right{gap:8px}
+  .topbar-right span{display:none}
+
+  /* NAVEGACIÓN — scroll horizontal */
+  .nav-tabs{padding:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;border-bottom:2px solid var(--border)}
+  .nav-tab{padding:12px 14px;font-size:12px;white-space:nowrap;flex-shrink:0}
+
+  /* CONTENIDO PRINCIPAL */
+  .main-content{padding:12px}
+
+  /* GRIDS — una columna en móvil */
+  .stats-grid{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .stat-card{padding:14px 12px}
+  .stat-card-val{font-size:22px}
   .form-row{grid-template-columns:1fr}
-  .nav-tab{padding:12px 14px;font-size:13px}
-  .topbar{padding:0 16px}
-  .main-content{padding:16px}
-  .stats-grid{grid-template-columns:1fr 1fr}
+
+  /* SECTION CARDS */
+  .section-card{border-radius:12px;margin-bottom:14px}
+  .section-card-head{padding:14px 16px}
+  .section-card-title{font-size:14px}
+
+  /* TABLAS — scroll horizontal */
+  .data-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .data-table{min-width:480px;font-size:12px}
+  .data-table th,.data-table td{padding:8px 10px}
+
+  /* BOTONES */
+  .btn{padding:8px 14px;font-size:12px}
+  .btn-group{flex-wrap:wrap;gap:6px}
+
+  /* FORMULARIOS */
+  .form-group label{font-size:13px}
+  .form-group input,.form-group select,.form-group textarea{font-size:14px;padding:9px 12px}
+
+  /* RANKING */
+  .ranking-item{padding:10px 12px;gap:10px}
+  .ranking-pos{width:28px;height:28px;font-size:13px}
+  .ranking-img{width:40px;height:40px}
+
+  /* IMPACTO RECOMENDACIONES */
+  #impacto-recom-wrap .stats-grid{grid-template-columns:1fr 1fr}
+
+  /* PLATO EDITOR — imagen preview más pequeña */
+  #plato-img-preview{max-width:100%;height:120px;object-fit:cover}
+
+  /* CARRUSEL SLOTS */
+  .carrusel-slot{width:140px}
+
+  /* PESTAÑA LOGIN */
+  .login-box{padding:24px 20px;margin:20px 12px}
 }
 
 /* EMPTY STATE */
@@ -841,7 +889,7 @@ function renderCartaTable() {
   }
 
   document.getElementById('carta-table-wrap').innerHTML = `
-    <table class="data-table">
+    <div class="data-table-wrap"><table class="data-table">
       <thead>
         <tr>
           <th>Plato</th>
@@ -1507,7 +1555,7 @@ function renderRestaurantesTable() {
     return;
   }
   document.getElementById('restaurantes-table-wrap').innerHTML = `
-    <table class="data-table">
+    <div class="data-table-wrap"><table class="data-table">
       <thead><tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Google Review</th><th>Estado</th></tr></thead>
       <tbody>
         ${restaurantesData.map(r=>`<tr style="cursor:pointer" onclick="seleccionarRestaurante('${r.id}')" title="Entrar a gestionar ${r.nombre}">
@@ -1882,7 +1930,7 @@ function renderRanking() {
 
   if (esSuperadmin) {
     // Versión detallada con columnas de clics/preguntas/guardados
-    el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>🔖 Guardados</th><th>👆 Clics</th><th>Popularidad</th></tr></thead><tbody>
+    el.innerHTML = `<div class="data-table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>🔖 Guardados</th><th>👆 Clics</th><th>Popularidad</th></tr></thead><tbody>
       ${visibles.map((p,i) => `<tr>
         <td style="font-weight:900;color:${i===0?'var(--gold)':i===1?'#aaa':i===2?'#cd7f32':'var(--text-soft)'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
         <td style="font-weight:800">${p.nombre}</td>
@@ -1894,7 +1942,7 @@ function renderRanking() {
     </tbody></table>`;
   } else {
     // Versión simplificada para el cliente: solo nombre, categoría y barra de popularidad
-    el.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>Popularidad</th></tr></thead><tbody>
+    el.innerHTML = `<div class="data-table-wrap"><table class="data-table"><thead><tr><th>#</th><th>Plato</th><th>Categoría</th><th>Popularidad</th></tr></thead><tbody>
       ${visibles.map((p,i) => `<tr>
         <td style="font-weight:900;color:${i===0?'var(--gold)':i===1?'#aaa':i===2?'#cd7f32':'var(--text-soft)'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
         <td style="font-weight:800">${p.nombre}</td>
