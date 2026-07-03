@@ -731,6 +731,25 @@ const SUPABASE_URL = 'https://onrymhwvjbvkygsawaiv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6F5blZ0ttgM8fklnbe6byg_raAZCzeX';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// ── adminApi: todas las llamadas al panel pasan por aquí ──────────────────
+// Usa la Edge Function admin-api con service_role en el servidor
+let _adminToken = null;
+
+async function adminApi(accion, payload = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'apikey': SUPABASE_KEY,
+    'Authorization': `Bearer ${_adminToken || SUPABASE_KEY}`,
+  };
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/admin-api`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ accion, payload }),
+  });
+  return res.json();
+}
+
+
 // ─── ESTADO ───────────────────────────────────────────────────────────────────
 let currentUser = null;
 let cartaData = [];
@@ -747,17 +766,9 @@ async function doLogin() {
   if (!email || !pass) { showLoginError(); return; }
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
-      },
-      body: JSON.stringify({ email, password: pass }),
-    });
-
-    const json = await res.json();
-    if (!res.ok || !json.data) { showLoginError(); return; }
+    const json = await adminApi('login', { email, password: pass });
+    if (!json.data) { showLoginError(); return; }
+    _adminToken = json.data.token;
 
     const data = json.data;
     currentUser = data;
@@ -766,6 +777,14 @@ async function doLogin() {
     document.getElementById('topbar-user').textContent = data.nombre || data.email;
     document.getElementById('topbar-role').textContent = data.role === 'superadmin' ? '👑 SuperAdmin' : '🏪 Restaurante';
 
+    // SEGURIDAD JS: si rol=restaurante, nunca hacer peticiones de otros locales
+    // Los botones/tabs se ocultan Y la lógica no se ejecuta
+    if (data.role === 'restaurante') {
+      // Forzar restauranteSeleccionado al propio restaurante y nunca permitir cambio
+      restauranteSeleccionado = data.restaurante_id;
+      // Anular las funciones que cargan datos de todos los restaurantes
+      cargarListaRestaurantes = function() {};
+    }
     // Mostrar/ocultar elementos según rol
     document.querySelectorAll('.superadmin-only').forEach(el => {
       el.style.display = data.role === 'superadmin' ? '' : 'none';
@@ -818,18 +837,14 @@ async function cargarDatos() {
 }
 
 async function cargarCarta() {
-  let query = sb.from('carta').select('*').order('categoria').order('orden');
-  if (currentUser.role === 'restaurante') {
-    query = query.eq('restaurante_id', currentUser.restaurante_id);
-  } else if (currentUser.role === 'superadmin' && restauranteSeleccionado) {
-    query = query.eq('restaurante_id', restauranteSeleccionado);
-  }
-  const { data } = await query;
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  if (!restId) return;
+  const { data } = await adminApi('carta_leer', { restaurante_id: restId });
   cartaData = data || [];
 }
 
 async function cargarRestaurantes() {
-  const { data } = await sb.from('restaurantes').select('*').order('nombre');
+  const { data } = await adminApi('restaurantes_leer');
   restaurantesData = data || [];
 }
 
@@ -941,7 +956,8 @@ function renderCartaTable() {
 async function cambiarPrecio(id, valor) {
   const precio = parseFloat(valor);
   if (isNaN(precio) || precio < 0) return;
-  const { error } = await sb.from('carta').update({ precio }).eq('id', id);
+  const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  const { error } = await adminApi('carta_precio', { id, precio, restaurante_id: restId }).then(r => r);
   if (!error) {
     const idx = cartaData.findIndex(p => p.id === id);
     if (idx >= 0) cartaData[idx].precio = precio;
@@ -954,7 +970,8 @@ async function cambiarPrecio(id, valor) {
 
 // ─── TOGGLE ACTIVO ────────────────────────────────────────────────────────────
 async function toggleActivo(id, activo) {
-  const { error } = await sb.from('carta').update({ activo }).eq('id', id);
+  const restId2 = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  const { error } = await adminApi('carta_activo', { id, activo, restaurante_id: restId2 }).then(r => r);
   if (!error) {
     const idx = cartaData.findIndex(p => p.id === id);
     if (idx >= 0) cartaData[idx].activo = activo;
@@ -1038,9 +1055,9 @@ async function guardarPlato() {
 
   let error;
   if (editingPlatoId) {
-    ({ error } = await sb.from('carta').update(platoData).eq('id', editingPlatoId));
+    ({ error } = await adminApi('carta_guardar', { id: editingPlatoId, platoData, restaurante_id: platoData.restaurante_id }));
   } else {
-    ({ error } = await sb.from('carta').insert({ id, ...platoData }));
+    ({ error } = await adminApi('carta_guardar', { platoData: { id, ...platoData }, restaurante_id: platoData.restaurante_id }));
   }
 
   btn.innerHTML = 'Guardar plato'; btn.disabled = false;
@@ -1058,7 +1075,8 @@ async function guardarPlato() {
 
 async function eliminarPlato(id, nombre) {
   if (!confirm(`¿Seguro que quieres eliminar "${nombre}"? Esta acción no se puede deshacer.`)) return;
-  const { error } = await sb.from('carta').delete().eq('id', id);
+  const restIdEl = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
+  const { error } = await adminApi('carta_eliminar', { id, restaurante_id: restIdEl }).then(r => r);
   if (!error) {
     cartaData = cartaData.filter(p => p.id !== id);
     renderCartaTable();
@@ -1086,11 +1104,7 @@ let realtimeChatIA = null;
 async function cargarPreguntasIA() {
   const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
   if (!restId) return;
-  const { data, count } = await sb.from('chat_ia_logs')
-    .select('*', { count: 'exact' })
-    .eq('restaurante_id', restId)
-    .order('fecha', { ascending: false })
-    .limit(100);
+  const { data, count } = await adminApi('chat_logs_leer', { restaurante_id: restId, limit: 100 });
   const totalEl = document.getElementById('stat-total-preguntas-ia');
   if (totalEl) totalEl.textContent = count != null ? count : (data || []).length;
 
@@ -1120,11 +1134,8 @@ async function cargarPreguntasPorPlatoSimple() {
   const el = document.getElementById('preguntas-por-plato-simple-wrap');
   if (!el) return;
 
-  const { data } = await sb.from('chat_ia_logs')
-    .select('plato_relacionado')
-    .eq('restaurante_id', restId)
-    .not('plato_relacionado', 'is', null)
-    .limit(2000);
+  const { data: _chatData } = await adminApi('chat_logs_leer', { restaurante_id: restId, limit: 2000 });
+  const data = (_chatData || []).filter(c => c.plato_relacionado);
 
   const conPlato = data || [];
   if (!conPlato.length) {
@@ -1236,12 +1247,8 @@ async function cargarPreguntasFrecuentes() {
 
   try {
     // Traer TODAS las preguntas con categoría de una vez (categorías + preguntas completas)
-    const { data: cats } = await sb.from('chat_ia_logs')
-      .select('categoria, subcategoria, pregunta, respuesta, plato_relacionado, fecha')
-      .eq('restaurante_id', restId)
-      .not('categoria', 'is', null)
-      .order('fecha', { ascending: false })
-      .limit(500);
+    const { data: _allLogs } = await adminApi('chat_logs_leer', { restaurante_id: restId, limit: 500 });
+    const cats = (_allLogs || []).filter(c => c.categoria != null);
 
     if (!cats || !cats.length) {
       contenedores.forEach(el => {
@@ -1403,7 +1410,7 @@ const CATEGORIAS_CARTA = ['pizzas','pastas','entrantes','ensaladas','postres','b
 async function cargarCarruselesConfig() {
   const restId = currentUser.role === 'restaurante' ? currentUser.restaurante_id : restauranteSeleccionado;
   if (!restId) return;
-  const { data } = await sb.from('carrusel_config').select('*').eq('restaurante_id', restId);
+  const { data } = await adminApi('carrusel_leer', { restaurante_id: restId });
   carruselesConfig = { recomendado_hoy: null, favoritos_semana: null };
   (data || []).forEach(c => { carruselesConfig[c.carrusel] = c; });
 
@@ -1420,7 +1427,7 @@ async function cargarCarruselesConfig() {
         subtitulo: CARRUSEL_LABELS[tipo].subtitulo,
         slots,
       };
-      const { data: inserted } = await sb.from('carrusel_config').insert(nuevo).select().single();
+      const { data: inserted } = await adminApi('carrusel_insertar', { ...nuevo });
       carruselesConfig[tipo] = inserted || nuevo;
     }
   }
@@ -1517,10 +1524,11 @@ function quitarSlot(tipo, idx) {
 
 async function guardarCarruselConfig(tipo) {
   const cfg = carruselesConfig[tipo];
-  const { error } = await sb.from('carrusel_config')
-    .update({ titulo: cfg.titulo, subtitulo: cfg.subtitulo, slots: cfg.slots, updated_at: new Date().toISOString() })
-    .eq('restaurante_id', cfg.restaurante_id)
-    .eq('carrusel', tipo);
+  const { error } = await adminApi('carrusel_guardar', {
+    restaurante_id: cfg.restaurante_id,
+    carrusel: tipo,
+    campos: { titulo: cfg.titulo, subtitulo: cfg.subtitulo, slots: cfg.slots, updated_at: new Date().toISOString() }
+  }).then(r => r);
   if (!error) showToast('✅ Carrusel actualizado', 'success');
   else showToast('❌ Error al guardar: ' + error.message, 'error');
 }
@@ -1581,11 +1589,11 @@ async function guardarRestaurante() {
   const id = document.getElementById('rest-id').value.trim();
   const nombre = document.getElementById('rest-nombre').value.trim();
   if (!id || !nombre) { showToast('❌ Rellena los campos obligatorios', 'error'); return; }
-  const { error } = await sb.from('restaurantes').insert({
+  const { error } = await adminApi('restaurantes_crear', {
     id, nombre,
     google_review_url: document.getElementById('rest-google').value.trim() || null,
     tipo: document.getElementById('rest-tipo').value,
-  });
+  }).then(r => r);
   if (!error) {
     showToast('✅ Restaurante creado', 'success');
     cerrarModal('modal-restaurante');
@@ -1634,11 +1642,7 @@ async function cargarImpactoRecomendaciones() {
   if (!restId) return;
 
   try {
-    const { data } = await sb.from('recom_eventos')
-      .select('tipo_evento, producto_id, producto_nombre, producto_precio, contexto, fecha')
-      .eq('restaurante_id', restId)
-      .order('fecha', { ascending: false })
-      .limit(20000);
+    const { data } = await adminApi('recom_leer', { restaurante_id: restId, limit: 20000 });
 
     const eventos = data || [];
 
@@ -1805,11 +1809,7 @@ async function cargarEstadisticas() {
     if (!restId) return;
 
     // Traer todos los clics del restaurante (hasta un límite razonable)
-    const { data: clicsRaw } = await sb.from('carta_clics')
-      .select('plato_id, plato_nombre, categoria, tipo, fecha')
-      .eq('restaurante_id', restId)
-      .order('fecha', { ascending: false })
-      .limit(5000);
+    const { data: clicsRaw } = await adminApi('clics_leer', { restaurante_id: restId, limit: 5000 });
 
     // Las preguntas IA por plato ya están en carta_clics (tipo='pregunta_ia'),
     // registradas una vez por cada pregunta enviada — no se combinan con chat_ia_logs
